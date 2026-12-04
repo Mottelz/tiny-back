@@ -18,11 +18,11 @@ export class AuthService {
         const matches = await verifyPassword(user.password, password);
         if (!matches) return null;
 
-        return { id: user.id, email: user.email }
+        return { id: user.id, email: user.email, role: user.role }
     }
 
     login(user: AuthUser) {
-        const payload: JwtPayload = { sub: user.id, email: user.email }
+        const payload: JwtPayload = { sub: user.id, email: user.email, role: user.role }
         return { access_token: this.jwtService.sign(payload) }
     }
 

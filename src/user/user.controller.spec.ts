@@ -8,6 +8,7 @@ import {
   mockRepositoryProvider,
 } from '../test/mock-repository.js';
 import { NotFoundException } from '@nestjs/common';
+import { Role } from './role.enum.js';
 
 describe('UserController', () => {
   let controller: UserController;
@@ -67,6 +68,14 @@ describe('UserController', () => {
 
     await expect(controller.update(3, { name: 'Bob' })).resolves.toBe(user);
     expect(repo.update).toHaveBeenCalledWith(3, { name: 'Bob' });
+  });
+
+  it('updateRole changes the role and returns the user', async () => {
+    const user = { id: 3, role: Role.Admin } as User;
+    repo.findOneBy!.mockResolvedValue(user);
+
+    await expect(controller.updateRole(3, { role: Role.Admin })).resolves.toBe(user);
+    expect(repo.update).toHaveBeenCalledWith(3, { role: Role.Admin });
   });
 
   it('remove deletes the user', async () => {

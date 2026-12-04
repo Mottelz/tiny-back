@@ -5,6 +5,7 @@ import { AppModule } from '../app.module.js';
 import { User } from '../user/entities/user.entity.js';
 import { Post } from '../post/entities/post.entity.js';
 import { hashPassword } from '../user/password.js';
+import { Role } from '../user/role.enum.js';
 
 const logger = new Logger('Seed');
 
@@ -16,12 +17,14 @@ async function seed(manager: EntityManager) {
   }
 
   const password = await hashPassword('password');
+  const adminPassword = await hashPassword('admin');
 
   const users = await manager.save(User, [
     {name: 'some guy', email: 'someguy@madeup.com', password},
     {name: 'another guy', email: 'another@madeup.com', password},
     {name: 'some lady', email: 'third@madeup.com', password},
     {name: 'another lady', email: 'last@madeup.com', password},
+    {name: 'admin', email: 'admin@admin.admin', password: adminPassword, role: Role.Admin},
   ])
 
   await manager.save(Post, [

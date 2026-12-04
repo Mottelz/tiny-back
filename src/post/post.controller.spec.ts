@@ -4,10 +4,14 @@ import { NotFoundException } from '@nestjs/common';
 import { PostController } from './post.controller.js';
 import { PostService } from './post.service.js';
 import { Post } from './entities/post.entity.js';
+import type { AuthUser } from '../auth/auth.types.js';
+import { Role } from '../user/role.enum.js';
 import {
   MockRepository,
   mockRepositoryProvider,
 } from '../test/mock-repository.js';
+
+const user: AuthUser = { id: 7, email: 'ann@example.com', role: Role.User };
 
 describe('PostController', () => {
   let controller: PostController;
@@ -27,15 +31,15 @@ describe('PostController', () => {
     expect(controller).toBeDefined();
   });
 
-  it('create saves and returns the new post', async () => {
-    const dto = { title: 'Hi', content: 'Hello', authorId: 1 };
-    const post = { id: 1, ...dto } as Post;
+  it('create saves the post under the current user', async () => {
+    const dto = { title: 'Hi', content: 'Hello' };
+    const post = { id: 1, ...dto, authorId: user.id } as Post;
     repo.create!.mockReturnValue(post);
     repo.save!.mockResolvedValue(post);
     repo.findOne!.mockResolvedValue(post);
 
-    await expect(controller.create(dto)).resolves.toBe(post);
-    expect(repo.create).toHaveBeenCalledWith(dto);
+    await expect(controller.create(dto, user)).resolves.toBe(post);
+    expect(repo.create).toHaveBeenCalledWith({ ...dto, authorId: user.id });
   });
 
   it('findAll returns posts from the repository', async () => {
@@ -61,18 +65,19 @@ describe('PostController', () => {
   });
 
   it('update updates and returns the post', async () => {
-    const post = { id: 3, title: 'New' } as Post;
+    const post = { id: 3, title: 'New', authorId: user.id } as Post;
     repo.update!.mockResolvedValue({ affected: 1 });
     repo.findOne!.mockResolvedValue(post);
 
-    await expect(controller.update(3, { title: 'New' })).resolves.toBe(post);
+    await expect(controller.update(3, { title: 'New' }, user)).resolves.toBe(post);
     expect(repo.update).toHaveBeenCalledWith(3, { title: 'New' });
   });
 
   it('remove deletes the post', async () => {
+    repo.findOne!.mockResolvedValue({ id: 4, authorId: user.id } as Post);
     repo.delete!.mockResolvedValue({ affected: 1 });
 
-    await controller.remove(4);
+    await controller.remove(4, user);
     expect(repo.delete).toHaveBeenCalledWith(4);
   });
 });

@@ -1,5 +1,5 @@
 info:
-  name: Untitled
+  name: login
   type: http
   seq: 1
 
@@ -13,7 +13,18 @@ http:
         "email": "someguy@madeup.com",
         "password": "password"
       }
-  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        const token = res.body?.access_token;
+
+        if (token) {
+          bru.setEnvVar("token", token);
+        } else {
+          console.warn("No access_token found in response body");
+        }
 
 settings:
   encodeUrl: true

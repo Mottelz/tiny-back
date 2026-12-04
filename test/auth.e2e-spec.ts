@@ -2,7 +2,9 @@ import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { App } from 'supertest/types.js';
 import { DataSource } from 'typeorm';
+import { Role } from '../src/user/role.enum.js';
 import { createTestApp, resetDatabase } from './setup/app.js';
+import { bearer } from './setup/auth.js';
 
 describe('AuthController (e2e)', () => {
   let app: INestApplication<App>;
@@ -45,9 +47,14 @@ describe('AuthController (e2e)', () => {
     const { body } = await login();
     const res = await request(app.getHttpServer())
       .get('/auth/profile')
-      .set('Authorization', `Bearer ${body.access_token}`)
+      .set(bearer(body.access_token))
       .expect(200);
-    expect(res.body).toEqual({ id: expect.any(Number), name: 'Ann', email: creds.email });
+    expect(res.body).toEqual({
+      id: expect.any(Number),
+      name: 'Ann',
+      email: creds.email,
+      role: Role.User,
+    });
   });
 
   it('rejects a request with no token', async () => {
@@ -58,7 +65,7 @@ describe('AuthController (e2e)', () => {
     const { body } = await login();
     await request(app.getHttpServer())
       .get('/auth/profile')
-      .set('Authorization', `Bearer ${body.access_token}x`)
+      .set(bearer(`${body.access_token}x`))
       .expect(401);
   });
 });

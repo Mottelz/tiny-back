@@ -5,6 +5,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { User } from './entities/user.entity.js';
 import { QueryFailedError, Repository } from 'typeorm';
 import { hashPassword } from './password.js';
+import { Role } from './role.enum.js';
 
 const UNIQUE_VIOLATION = '23505';
 
@@ -26,7 +27,7 @@ export class UserService {
   findByEmailWithPassword(email: string) {
     return this.users.findOne({
       where: { email },
-      select: { id: true, email: true, password: true }
+      select: { id: true, email: true, password: true, role: true }
     });
   }
 
@@ -45,6 +46,11 @@ export class UserService {
   async remove(id: number) {
     const result = await this.users.delete(id);
     if (!result.affected) throw new NotFoundException();
+  }
+
+  async updateRole(id: number, role: Role) {
+    await this.users.update(id, { role })
+    return this.findOne(id);
   }
 
   // `email` is the only unique column, so a unique violation means it is taken.

@@ -1,22 +1,24 @@
-import { Controller, Get, HttpCode, Post, Req, UseGuards } from '@nestjs/common';
+import { Controller, Get, HttpCode, Post, UseGuards } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import { AuthService } from './auth.service.js';
-import type { AuthRequest } from './auth.types.js';
+import type { AuthUser } from './auth.types.js';
+import { Public } from './public.decorator.js'; 
+import { CurrentUser } from './current-user.decorator.js';
 
 @Controller('auth')
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
+  @Public()
   @UseGuards(AuthGuard('local')) 
   @Post('login')
   @HttpCode(200)
-  login(@Req() req: AuthRequest) {
-    return this.authService.login(req.user);
+  login(@CurrentUser() user: AuthUser) {
+    return this.authService.login(user);
   }
 
-  @UseGuards(AuthGuard('jwt'))
   @Get('profile')
-  profile(@Req() req: AuthRequest) {
-    return this.authService.profile(req.user);
+  profile(@CurrentUser() user: AuthUser) {
+    return this.authService.profile(user);
   }
 }

@@ -9,6 +9,7 @@ import {
   mockRepositoryProvider,
 } from '../test/mock-repository.js';
 import { verifyPassword } from './password.js';
+import { Role } from './role.enum.js';
 
 const queryError = (code: string) =>
   new QueryFailedError('query', [], Object.assign(new Error(code), { code }));
@@ -106,6 +107,24 @@ describe('UserService', () => {
       repo.findOneBy!.mockResolvedValue(null);
 
       await expect(service.update(1, { name: 'New' })).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
+    });
+  });
+
+  describe('updateRole', () => {
+    it('updates the role then returns the fresh user', async () => {
+      const user = { id: 1, role: Role.Admin } as User;
+      repo.findOneBy!.mockResolvedValue(user);
+
+      await expect(service.updateRole(1, Role.Admin)).resolves.toBe(user);
+      expect(repo.update).toHaveBeenCalledWith(1, { role: Role.Admin });
+    });
+
+    it('throws NotFoundException when the user does not exist', async () => {
+      repo.findOneBy!.mockResolvedValue(null);
+
+      await expect(service.updateRole(1, Role.Admin)).rejects.toBeInstanceOf(
         NotFoundException,
       );
     });

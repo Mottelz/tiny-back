@@ -1,9 +1,15 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
 import { QueryFailedError } from 'typeorm';
 import { PostService } from './post.service.js';
 import { Post } from './entities/post.entity.js';
+import type { AuthUser } from '../auth/auth.types.js';
+import { Role } from '../user/role.enum.js';
 import {
   MockRepository,
   mockRepositoryProvider,
@@ -11,6 +17,10 @@ import {
 
 const queryError = (code: string) =>
   new QueryFailedError('query', [], Object.assign(new Error(code), { code }));
+
+const owner: AuthUser = { id: 7, email: 'ann@example.com', role: Role.User };
+const stranger: AuthUser = { id: 8, email: 'bob@example.com', role: Role.User };
+const admin: AuthUser = { id: 9, email: 'root@example.com', role: Role.Admin };
 
 describe('PostService', () => {
   let service: PostService;
@@ -30,24 +40,24 @@ describe('PostService', () => {
   });
 
   describe('create', () => {
-    const dto = { title: 'Hi', content: 'Hello', authorId: 7 };
+    const dto = { title: 'Hi', content: 'Hello' };
 
-    it('saves the post, then returns it with its author', async () => {
-      const post = { id: 1, ...dto } as Post;
-      const withAuthor = { id: 1, ...dto, author: { id: 7, name: 'Ann' } } as Post;
+    it('saves the post for the given author, then returns it with its author', async () => {
+      const post = { id: 1, ...dto, authorId: 7 } as Post;
+      const withAuthor = { id: 1, ...dto, authorId: 7, author: { id: 7, name: 'Ann' } } as Post;
       repo.create!.mockReturnValue(post);
       repo.save!.mockResolvedValue(post);
       repo.findOne!.mockResolvedValue(withAuthor);
 
-      await expect(service.create(dto)).resolves.toBe(withAuthor);
-      expect(repo.create).toHaveBeenCalledWith(dto);
+      await expect(service.create(dto, 7)).resolves.toBe(withAuthor);
+      expect(repo.create).toHaveBeenCalledWith({ ...dto, authorId: 7 });
       expect(repo.save).toHaveBeenCalledWith(post);
     });
 
     it('throws BadRequestException when the author does not exist', async () => {
       repo.save!.mockRejectedValue(queryError('23503'));
 
-      await expect(service.create(dto)).rejects.toThrow(
+      await expect(service.create(dto, 7)).rejects.toThrow(
         new BadRequestException('User 7 does not exist'),
       );
     });
@@ -56,7 +66,7 @@ describe('PostService', () => {
       const err = queryError('23505');
       repo.save!.mockRejectedValue(err);
 
-      await expect(service.create(dto)).rejects.toBe(err);
+      await expect(service.create(dto, 7)).rejects.toBe(err);
     });
   });
 
@@ -94,46 +104,75 @@ describe('PostService', () => {
   });
 
   describe('update', () => {
-    it('updates then returns the fresh post', async () => {
-      const post = { id: 1, title: 'New' } as Post;
-      repo.update!.mockResolvedValue({ affected: 1 });
-      repo.findOne!.mockResolvedValue(post);
+    const post = { id: 1, title: 'New', authorId: owner.id } as Post;
 
-      await expect(service.update(1, { title: 'New' })).resolves.toBe(post);
+    it('updates then returns the fresh post', async () => {
+      repo.findOne!.mockResolvedValue(post);
+      repo.update!.mockResolvedValue({ affected: 1 });
+
+      await expect(service.update(1, { title: 'New' }, owner)).resolves.toBe(post);
       expect(repo.update).toHaveBeenCalledWith(1, { title: 'New' });
     });
 
-    it('throws BadRequestException when the new author does not exist', async () => {
-      repo.update!.mockRejectedValue(queryError('23503'));
+    it("lets an admin update someone else's post", async () => {
+      repo.findOne!.mockResolvedValue(post);
 
-      await expect(service.update(1, { authorId: 9 })).rejects.toThrow(
-        new BadRequestException('User 9 does not exist'),
-      );
-      expect(repo.findOne).not.toHaveBeenCalled();
+      await expect(service.update(1, { title: 'New' }, admin)).resolves.toBe(post);
+      expect(repo.update).toHaveBeenCalledWith(1, { title: 'New' });
+    });
+
+    it("throws ForbiddenException for someone else's post", async () => {
+      repo.findOne!.mockResolvedValue(post);
+
+      await expect(
+        service.update(1, { title: 'New' }, stranger),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(repo.update).not.toHaveBeenCalled();
     });
 
     it('throws NotFoundException when the post does not exist', async () => {
-      repo.update!.mockResolvedValue({ affected: 0 });
       repo.findOne!.mockResolvedValue(null);
 
-      await expect(service.update(1, { title: 'New' })).rejects.toBeInstanceOf(
-        NotFoundException,
-      );
+      await expect(
+        service.update(1, { title: 'New' }, owner),
+      ).rejects.toBeInstanceOf(NotFoundException);
+      expect(repo.update).not.toHaveBeenCalled();
     });
   });
 
   describe('remove', () => {
-    it('deletes by id', async () => {
-      repo.delete!.mockResolvedValue({ affected: 1, raw: [] });
+    const post = { id: 1, authorId: owner.id } as Post;
 
-      await expect(service.remove(1)).resolves.toBeUndefined();
+    it('deletes by id', async () => {
+      repo.findOne!.mockResolvedValue(post);
+
+      await expect(service.remove(1, owner)).resolves.toBeUndefined();
       expect(repo.delete).toHaveBeenCalledWith(1);
     });
 
-    it('throws NotFoundException when nothing was deleted', async () => {
-      repo.delete!.mockResolvedValue({ affected: 0, raw: [] });
+    it("lets an admin delete someone else's post", async () => {
+      repo.findOne!.mockResolvedValue(post);
 
-      await expect(service.remove(1)).rejects.toBeInstanceOf(NotFoundException);
+      await expect(service.remove(1, admin)).resolves.toBeUndefined();
+      expect(repo.delete).toHaveBeenCalledWith(1);
+    });
+
+    it("throws ForbiddenException for someone else's post", async () => {
+      repo.findOne!.mockResolvedValue(post);
+
+      await expect(service.remove(1, stranger)).rejects.toBeInstanceOf(
+        ForbiddenException,
+      );
+      expect(repo.delete).not.toHaveBeenCalled();
+    });
+
+    it('throws NotFoundException when the post does not exist', async () => {
+      repo.findOne!.mockResolvedValue(null);
+
+      await expect(service.remove(1, owner)).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
+      expect(repo.delete).not.toHaveBeenCalled();
     });
   });
 });

@@ -1,9 +1,16 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { 
+  BadRequestException, 
+  ForbiddenException, 
+  Injectable, 
+  NotFoundException 
+} from '@nestjs/common';
 import { CreatePostDto } from './dto/create-post.dto.js';
 import { UpdatePostDto } from './dto/update-post.dto.js';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Post } from './entities/post.entity.js';
 import { type FindOneOptions, QueryFailedError, Repository } from 'typeorm';
+import type { AuthUser } from '../auth/auth.types.js';
+import { Role } from '../user/role.enum.js';
 
 const FK_VIOLATION = '23503';
 
@@ -23,9 +30,9 @@ const WITH_AUTHOR: FindOneOptions<Post> = {
 export class PostService {
   constructor(@InjectRepository(Post) private readonly posts: Repository<Post>) {}
 
-  async create(dto: CreatePostDto) {
-    const post = this.posts.create(dto);
-    const saved = await this.withAuthorCheck(dto.authorId, () => this.posts.save(post));
+  async create(dto: CreatePostDto, authorId: number) {
+    const post = this.posts.create({ ...dto, authorId });
+    const saved = await this.withAuthorCheck(authorId, () => this.posts.save(post));
     return this.findOne(saved.id);
   }
 
@@ -39,15 +46,26 @@ export class PostService {
     return post;
   }
 
-  async update(id: number, dto: UpdatePostDto) {
-    await this.withAuthorCheck(dto.authorId, () => this.posts.update(id, dto));
+  async update(id: number, dto: UpdatePostDto, user: AuthUser) {
+    await this.findOwned(id, user);
+    await this.posts.update(id, dto);
     return this.findOne(id);
   }
-
-  async remove(id: number) {
-    const result = await this.posts.delete(id);
-    if (!result.affected) throw new NotFoundException();
+  
+  async remove(id: number, user: AuthUser) {
+    await this.findOwned(id, user);
+    await this.posts.delete(id);
   }
+
+
+  private async findOwned(id: number, user: AuthUser) {
+    const post = await this.findOne(id);
+    if (post.authorId !== user.id && user.role !== Role.Admin) {
+      throw new ForbiddenException();
+    }
+    return post;
+  }
+
 
   private async withAuthorCheck<T>(authorId: number | undefined, op: () => Promise<T>) {
     try {
