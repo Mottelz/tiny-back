@@ -154,12 +154,35 @@ describe('UserController (e2e)', () => {
         .expect(400);
     });
 
-    it('returns 404 for an unknown id', async () => {
+    it("returns 403 for someone else's account", async () => {
       const { token } = await signUpAndLogin(app);
+      const other = await seedUser(dataSource);
+
+      await request(app.getHttpServer())
+        .patch(`/user/${other.id}`)
+        .set(bearer(token))
+        .send({ name: 'Mine now' })
+        .expect(403);
+    });
+
+    it('lets an admin update anyone', async () => {
+      const admin = await signUpAndLogin(app, Role.Admin);
+      const other = await seedUser(dataSource);
+
+      await request(app.getHttpServer())
+        .patch(`/user/${other.id}`)
+        .set(bearer(admin.token))
+        .send({ name: 'Renamed' })
+        .expect(200);
+    });
+
+    // Anyone but an admin gets the 403 before the 404.
+    it('returns 404 for an unknown id', async () => {
+      const admin = await signUpAndLogin(app, Role.Admin);
 
       await request(app.getHttpServer())
         .patch('/user/999')
-        .set(bearer(token))
+        .set(bearer(admin.token))
         .send({ name: 'Ghost' })
         .expect(404);
     });
@@ -241,12 +264,23 @@ describe('UserController (e2e)', () => {
       await request(app.getHttpServer()).get(`/user/${user.id}`).expect(200);
     });
 
-    it('returns 404 for an unknown id', async () => {
+    it("returns 403 for someone else's account", async () => {
       const { token } = await signUpAndLogin(app);
+      const other = await seedUser(dataSource);
+
+      await request(app.getHttpServer())
+        .delete(`/user/${other.id}`)
+        .set(bearer(token))
+        .expect(403);
+      await request(app.getHttpServer()).get(`/user/${other.id}`).expect(200);
+    });
+
+    it('returns 404 for an unknown id', async () => {
+      const admin = await signUpAndLogin(app, Role.Admin);
 
       await request(app.getHttpServer())
         .delete('/user/999')
-        .set(bearer(token))
+        .set(bearer(admin.token))
         .expect(404);
     });
 

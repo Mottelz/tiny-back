@@ -1,7 +1,7 @@
 import { CanActivate, ExecutionContext, Injectable } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
 import { Role } from "../user/role.enum.js";
-import { ROLES_KEY } from "./roles.deocrator.js";
+import { ROLES_KEY } from "./roles.decorator.js";
 import { AuthRequest } from "./auth.types.js";
 
 @Injectable()

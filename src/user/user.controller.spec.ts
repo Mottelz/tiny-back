@@ -66,7 +66,7 @@ describe('UserController', () => {
     repo.update!.mockResolvedValue({ affected: 1 });
     repo.findOneBy!.mockResolvedValue(user);
 
-    await expect(controller.update(3, { name: 'Bob' })).resolves.toBe(user);
+    await expect(controller.update(3, { name: 'Bob' }, { id: 3, email: 'bob@example.com', role: Role.User })).resolves.toBe(user);
     expect(repo.update).toHaveBeenCalledWith(3, { name: 'Bob' });
   });
 
@@ -81,7 +81,7 @@ describe('UserController', () => {
   it('remove deletes the user', async () => {
     repo.delete!.mockResolvedValue({ affected: 1 });
 
-    await controller.remove(4);
+    await controller.remove(4, { id: 4, email: 'dan@example.com', role: Role.User });
     expect(repo.delete).toHaveBeenCalledWith(4);
   });
 });

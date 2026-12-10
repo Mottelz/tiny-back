@@ -32,6 +32,7 @@ export class PostService {
 
   async create(dto: CreatePostDto, authorId: number) {
     const post = this.posts.create({ ...dto, authorId });
+    // Still needed: a token can outlive its user.
     const saved = await this.withAuthorCheck(authorId, () => this.posts.save(post));
     return this.findOne(saved.id);
   }
@@ -67,7 +68,7 @@ export class PostService {
   }
 
 
-  private async withAuthorCheck<T>(authorId: number | undefined, op: () => Promise<T>) {
+  private async withAuthorCheck<T>(authorId: number, op: () => Promise<T>) {
     try {
       return await op();
     } catch (err) {

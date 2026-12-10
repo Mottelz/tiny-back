@@ -1,6 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import { ConflictException, NotFoundException } from '@nestjs/common';
+import { ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { QueryFailedError } from 'typeorm';
 import { UserService } from './user.service.js';
 import { User } from './entities/user.entity.js';
@@ -13,6 +13,9 @@ import { Role } from './role.enum.js';
 
 const queryError = (code: string) =>
   new QueryFailedError('query', [], Object.assign(new Error(code), { code }));
+
+// The logged-in user. Tests act on user 1, so this is "yourself".
+const ann = { id: 1, email: 'ann@example.com', role: Role.User };
 
 describe('UserService', () => {
   let service: UserService;
@@ -89,7 +92,7 @@ describe('UserService', () => {
       repo.update!.mockResolvedValue({ affected: 1 });
       repo.findOneBy!.mockResolvedValue(user);
 
-      await expect(service.update(1, { name: 'New' })).resolves.toBe(user);
+      await expect(service.update(1, { name: 'New' }, ann)).resolves.toBe(user);
       expect(repo.update).toHaveBeenCalledWith(1, { name: 'New' });
     });
 
@@ -97,7 +100,7 @@ describe('UserService', () => {
       repo.update!.mockRejectedValue(queryError('23505'));
 
       await expect(
-        service.update(1, { email: 'taken@example.com' }),
+        service.update(1, { email: 'taken@example.com' }, ann),
       ).rejects.toBeInstanceOf(ConflictException);
       expect(repo.findOneBy).not.toHaveBeenCalled();
     });
@@ -106,9 +109,25 @@ describe('UserService', () => {
       repo.update!.mockResolvedValue({ affected: 0 });
       repo.findOneBy!.mockResolvedValue(null);
 
-      await expect(service.update(1, { name: 'New' })).rejects.toBeInstanceOf(
+      await expect(service.update(1, { name: 'New' }, ann)).rejects.toBeInstanceOf(
         NotFoundException,
       );
+    });
+  });
+
+  describe('update and remove, on someone else', () => {
+    it('throws ForbiddenException for another user', async () => {
+      await expect(service.update(2, { name: 'New' }, ann)).rejects.toBeInstanceOf(ForbiddenException);
+      await expect(service.remove(2, ann)).rejects.toBeInstanceOf(ForbiddenException);
+      expect(repo.update).not.toHaveBeenCalled();
+      expect(repo.delete).not.toHaveBeenCalled();
+    });
+
+    it('lets an admin through', async () => {
+      const admin = { ...ann, role: Role.Admin };
+      repo.delete!.mockResolvedValue({ affected: 1, raw: [] });
+
+      await expect(service.remove(2, admin)).resolves.toBeUndefined();
     });
   });
 
@@ -134,14 +153,14 @@ describe('UserService', () => {
     it('deletes by id', async () => {
       repo.delete!.mockResolvedValue({ affected: 1, raw: [] });
 
-      await expect(service.remove(1)).resolves.toBeUndefined();
+      await expect(service.remove(1, ann)).resolves.toBeUndefined();
       expect(repo.delete).toHaveBeenCalledWith(1);
     });
 
     it('throws NotFoundException when nothing was deleted', async () => {
       repo.delete!.mockResolvedValue({ affected: 0, raw: [] });
 
-      await expect(service.remove(1)).rejects.toBeInstanceOf(NotFoundException);
+      await expect(service.remove(1, ann)).rejects.toBeInstanceOf(NotFoundException);
     });
   });
 });
