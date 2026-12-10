@@ -1,4 +1,4 @@
-import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { CreateUserDto } from './dto/create-user.dto.js';
 import { UpdateUserDto } from './dto/update-user.dto.js';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -39,6 +39,7 @@ export class UserService {
   }
 
   async update(id: number, dto: UpdateUserDto, user: AuthUser) {
+    if (Object.keys(dto).length === 0) throw new BadRequestException('Nothing to update');
     this.assertSelfOrAdmin(id, user);
     const changes = dto.password ? { ...dto, password: await hashPassword(dto.password) } : dto;
     await this.withUniqueEmail(() => this.users.update(id, changes));

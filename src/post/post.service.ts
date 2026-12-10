@@ -48,6 +48,7 @@ export class PostService {
   }
 
   async update(id: number, dto: UpdatePostDto, user: AuthUser) {
+    if (Object.keys(dto).length === 0) throw new BadRequestException('Nothing to update');
     await this.findOwned(id, user);
     await this.posts.update(id, dto);
     return this.findOne(id);
@@ -62,7 +63,7 @@ export class PostService {
   private async findOwned(id: number, user: AuthUser) {
     const post = await this.findOne(id);
     if (post.authorId !== user.id && user.role !== Role.Admin) {
-      throw new ForbiddenException();
+      throw new ForbiddenException('You can only change your own posts');
     }
     return post;
   }

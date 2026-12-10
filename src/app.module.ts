@@ -6,10 +6,11 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { UserModule } from './user/user.module.js';
 import { PostModule } from './post/post.module.js';
 import { AuthModule } from './auth/auth.module.js';
+import { Environment, validateEnv } from './config/env.validation.js';
 
 @Module({
   imports: [
-    ConfigModule.forRoot({isGlobal: true}),
+    ConfigModule.forRoot({ isGlobal: true, validate: validateEnv }),
     TypeOrmModule.forRootAsync({
       inject: [ConfigService],
       useFactory: (config: ConfigService) => ({
@@ -20,7 +21,7 @@ import { AuthModule } from './auth/auth.module.js';
         password: config.get<string>('DB_PASS'),
         database: config.get<string>('DB_NAME'),
         autoLoadEntities: true,
-        synchronize: config.get<string>('NODE_ENV') !== 'prod'
+        synchronize: config.get<Environment>('NODE_ENV') !== Environment.Prod
       })
     }),
     UserModule,
