@@ -9,6 +9,7 @@ describe('validateEnv', () => {
     DB_USER: 'postgres',
     DB_PASS: 'postgres',
     DB_NAME: 'mydb',
+    DB_SSL: 'true',
     JWT_SECRET: 'secret',
   };
 
@@ -20,7 +21,8 @@ describe('validateEnv', () => {
     ['NODE_ENV', 'production'],
     ['DB_PORT', 'abc'],
     ['JWT_SECRET', ''],
-    ['JWT_EXPIRES_IN', '30'],
+    ['JWT_EXPIRES_IN', '30'],        
+    ['DB_SSL', 'yes'],
   ])('rejects %s=%j', (key, value) => {
     expect(() => validateEnv({ ...env, [key]: value })).toThrow(key);
   });

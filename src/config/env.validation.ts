@@ -1,6 +1,6 @@
 import 'reflect-metadata'; // type info for plainToInstance (Nest loads it too, tests don't)
 import { plainToInstance } from 'class-transformer';
-import { IsEnum, IsInt, IsNotEmpty, IsString, Max, Min, validateSync } from 'class-validator';
+import { IsIn, IsEnum, IsInt, IsNotEmpty, IsString, Max, Min, validateSync } from 'class-validator';
 
 export enum Environment {
   Dev = 'dev',
@@ -31,11 +31,17 @@ export class EnvironmentVariables {
   @IsString() @IsNotEmpty()
   DB_NAME: string;
 
+  @IsIn(['true', 'false'])
+  DB_SSL: string = 'false';
+
   @IsString() @IsNotEmpty()
   JWT_SECRET: string;
 
   @IsInt() @Min(60)
   JWT_EXPIRES_IN: number = 3600; // seconds
+
+  @IsString() @IsNotEmpty()
+  CORS_ORIGIN: string = "*";
 }
 
 // ConfigModule calls this once, at startup, with everything from .env and the

@@ -5,9 +5,10 @@ import { configureApp } from './app.setup.js';
 
 async function bootstrap() {
   const app = configureApp(await NestFactory.create(AppModule));
+  const config = app.get(ConfigService);
   // Lets a front end on another origin (e.g. Vite on :5173) call the API.
-  app.enableCors();
-  await app.listen(app.get(ConfigService).getOrThrow<number>('PORT'));
+  app.enableCors({ origin: config.getOrThrow<string>('CORS_ORIGIN') });
+  await app.listen(config.getOrThrow<number>('PORT'));
 }
 
 await bootstrap();
